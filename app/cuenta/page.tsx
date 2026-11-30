@@ -12,7 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 
 // Inicio de sesión y registro de clientes de la tienda
 function AccountContent() {
-  const { user, isReady, login, register, logout } = useAuth();
+  const { user, isReady, sessionExpired, login, register, logout } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   // Página a la que se vuelve después de entrar (por ejemplo ?next=/checkout)
@@ -89,6 +89,11 @@ function AccountContent() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4 border rounded-lg p-6 mt-6">
+        {sessionExpired && !error && (
+          <div className="p-3 rounded-md bg-amber-50 text-amber-800 text-sm">
+            Tu sesión expiró. Vuelve a iniciar sesión o crea tu cuenta.
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-md bg-red-50 text-red-700 text-sm">{error}</div>
         )}

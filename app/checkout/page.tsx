@@ -19,7 +19,7 @@ import { estimateShipping } from "@/lib/shipping";
 // Página de checkout: crea el pedido en el backend y envía al cliente a pagar en Wompi
 export default function CheckoutPage() {
   const { cartItems } = useCart();
-  const { user, jwt, isReady } = useAuth();
+  const { user, jwt, isReady, sessionExpired } = useAuth();
 
   const [formData, setFormData] = useState({ name: "", phone: "", address: "", city: "" });
   const [error, setError] = useState("");
@@ -102,6 +102,11 @@ export default function CheckoutPage() {
       <main className="flex flex-col min-h-screen">
         {breadcrumb}
         <div className="container px-4 py-12 text-center space-y-4">
+          {sessionExpired && (
+            <p className="mx-auto max-w-md rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+              Tu sesión expiró. Vuelve a iniciar sesión; tu carrito sigue guardado.
+            </p>
+          )}
           <h1 className="text-xl font-medium">Inicia sesión para terminar tu compra</h1>
           <p className="text-gray-500">Así podrás ver el estado de tu pedido después de pagar.</p>
           <Button asChild>

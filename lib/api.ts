@@ -14,21 +14,50 @@ export interface AuthResult {
   user: StoreUser;
 }
 
+/** Evento del navegador que avisa que la sesión guardada ya no sirve (lo escucha AuthContext). */
+export const SESSION_EXPIRED_EVENT = "velora:session-expired";
+export const SESSION_EXPIRED_MESSAGE = "Tu sesión expiró. Vuelve a iniciar sesión para continuar.";
+
+// Mensajes de Strapi (en inglés) traducidos para el cliente
+const MESSAGES: Record<string, string> = {
+  "Invalid identifier or password": "Correo o contraseña incorrectos.",
+  "Email or Username are already taken": "Ese correo o nombre de usuario ya está registrado.",
+  "Email is already taken": "Ese correo ya está registrado.",
+  "Username already taken": "Ese nombre de usuario ya está registrado.",
+  "Your account has been blocked by an administrator": "Tu cuenta está bloqueada. Comunícate con la tienda.",
+};
+
 async function request(path: string, options: RequestInit = {}, jwt?: string | null) {
-  const res = await fetch(`${STRAPI_URL}/api${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${STRAPI_URL}/api${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch {
+    throw new Error("No se pudo conectar con la tienda.");
+  }
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(json?.error?.message || "No se pudo conectar con la tienda.");
+    // 401 con sesión: el token venció o la cuenta ya no existe → cerrar sesión
+    if (res.status === 401 && jwt) {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      throw new Error(SESSION_EXPIRED_MESSAGE);
+    }
+    const message: string | undefined = json?.error?.message;
+    throw new Error((message && MESSAGES[message]) || message || "No se pudo conectar con la tienda.");
   }
   return json;
+}
+
+/** Comprueba que la sesión guardada siga siendo válida (si no, dispara SESSION_EXPIRED_EVENT). */
+export function checkSession(jwt: string): Promise<StoreUser> {
+  return request("/users/me", {}, jwt);
 }
 
 export function loginCustomer(identifier: string, password: string): Promise<AuthResult> {

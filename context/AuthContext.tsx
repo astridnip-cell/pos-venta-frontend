@@ -1,13 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { loginCustomer, registerCustomer, StoreUser, AuthResult } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import {
+  checkSession,
+  loginCustomer,
+  registerCustomer,
+  SESSION_EXPIRED_EVENT,
+  StoreUser,
+  AuthResult,
+} from "@/lib/api";
 
 interface AuthContextType {
   user: StoreUser | null;
   jwt: string | null;
   /** false mientras se lee la sesión guardada en el navegador */
   isReady: boolean;
+  /** true si la sesión se cerró sola porque venció o la cuenta ya no existe */
+  sessionExpired: boolean;
   login: (identifier: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -22,11 +31,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<StoreUser | null>(null);
   const [jwt, setJwt] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
-  // Recuperar la sesión guardada
-  useEffect(() => {
+  const clearSession = useCallback(() => {
+    setJwt(null);
+    setUser(null);
     try {
-      const savedJwt = localStorage.getItem(JWT_KEY);
+      localStorage.removeItem(JWT_KEY);
+      localStorage.removeItem(USER_KEY);
+    } catch {
+      /* ignorar */
+    }
+  }, []);
+
+  // Recuperar la sesión guardada y confirmar con Strapi que siga siendo válida
+  useEffect(() => {
+    let savedJwt: string | null = null;
+    try {
+      savedJwt = localStorage.getItem(JWT_KEY);
       const savedUser = localStorage.getItem(USER_KEY);
       if (savedJwt && savedUser) {
         setJwt(savedJwt);
@@ -36,9 +58,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* sin acceso a localStorage: la sesión no se recuerda */
     }
     setIsReady(true);
+    // Si el token ya no sirve, checkSession dispara SESSION_EXPIRED_EVENT
+    if (savedJwt) checkSession(savedJwt).catch(() => {});
   }, []);
 
+  // Cualquier llamada con sesión que reciba 401 cierra la sesión
+  useEffect(() => {
+    const onExpired = () => {
+      clearSession();
+      setSessionExpired(true);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [clearSession]);
+
   const saveSession = (result: AuthResult) => {
+    setSessionExpired(false);
     setJwt(result.jwt);
     setUser(result.user);
     try {
@@ -58,18 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
-    setJwt(null);
-    setUser(null);
-    try {
-      localStorage.removeItem(JWT_KEY);
-      localStorage.removeItem(USER_KEY);
-    } catch {
-      /* ignorar */
-    }
+    setSessionExpired(false);
+    clearSession();
   };
 
   return (
-    <AuthContext.Provider value={{ user, jwt, isReady, login, register, logout }}>
+    <AuthContext.Provider value={{ user, jwt, isReady, sessionExpired, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
