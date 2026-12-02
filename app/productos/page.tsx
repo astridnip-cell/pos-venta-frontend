@@ -1,5 +1,5 @@
 import { ProductCard } from "@/components/product-card";
-import { getProducts } from "@/lib/strapi";
+import { getProducts, getStrapiMedia } from "@/lib/strapi";
 import { Package, Search } from "lucide-react";
 
 export default async function ProductosPage() {
@@ -42,7 +42,7 @@ export default async function ProductosPage() {
                         id: product.id,
                         name: product.name,
                         price: product.price,
-                        imageSrc: `http://localhost:1337${product.image.url}`,
+                        imageSrc: getStrapiMedia(product.image.url),
                       }}
                     />
                   ))}

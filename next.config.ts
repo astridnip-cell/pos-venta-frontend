@@ -11,6 +11,11 @@ const nextConfig = {
         port: '1337',
         pathname: '/uploads/**',
       },
+      // Fotos de productos guardadas en Cloudinary (backend publicado en internet)
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com"
+      },
       {
         protocol: "https",
         hostname: "images.unsplash.com"

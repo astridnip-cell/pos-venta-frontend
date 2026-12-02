@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
-import { toList } from "@/lib/strapi";
+import { STRAPI_URL, toList } from "@/lib/strapi";
 import { formatCOP, formatDiscount } from "@/lib/format";
 
 export function ProductCard(props: any) {
@@ -22,20 +22,15 @@ export function ProductCard(props: any) {
   // Lógica segura para extraer la URL de la imagen y anteponer el servidor de Strapi si es necesario
   let imageUrl = "/placeholder.svg";
   const rawImage = product.imageSrc || product.image || product.imageUrl;
+  // Las fotos de Strapi vienen como "/uploads/..." (local) o como dirección completa (Cloudinary)
+  const withServer = (url: string) => (url.startsWith("/uploads") ? `${STRAPI_URL}${url}` : url);
 
   if (typeof rawImage === "string") {
-    imageUrl = rawImage.startsWith("/uploads") 
-      ? `http://localhost:1337${rawImage}` 
-      : rawImage;
+    imageUrl = withServer(rawImage);
   } else if (rawImage?.url) {
-    imageUrl = rawImage.url.startsWith("/uploads") 
-      ? `http://localhost:1337${rawImage.url}` 
-      : rawImage.url;
+    imageUrl = withServer(rawImage.url);
   } else if (rawImage?.data?.attributes?.url) {
-    const strapiUrl = rawImage.data.attributes.url;
-    imageUrl = strapiUrl.startsWith("/uploads") 
-      ? `http://localhost:1337${strapiUrl}` 
-      : strapiUrl;
+    imageUrl = withServer(rawImage.data.attributes.url);
   }
 
   // Enlace a la página de detalle (/producto/[slug])
